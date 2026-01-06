@@ -48,6 +48,7 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import * as slideController from "../controllers/slideController.js";
+import { authenticate } from "../middlewares/authMiddleware.js";
 
 // __dirname for ESM
 const __filename = fileURLToPath(import.meta.url);
@@ -83,11 +84,19 @@ router.get("/", slideController.getAllSlides);
 // Get all tags (must be before /:id to avoid route conflict)
 router.get("/tags/all", slideController.getAllTags);
 
-// Get slide by ID
-router.get("/:id", slideController.getSlideById);
+// ============================================================================
+// MEMO (SLIDE NOTE) ROUTES - Must be before /:id to avoid conflict
+// ============================================================================
+router.get("/:id/notes", authenticate, slideController.getSlideNotes);
+router.post("/:id/notes", authenticate, slideController.createNote);
+router.put("/:id/notes/:noteId", authenticate, slideController.updateNote);
+router.delete("/:id/notes/:noteId", authenticate, slideController.deleteNote);
 
-// Get slide PDF (Proxy)
+// Get slide PDF (Proxy) - Must be before /:id
 router.get("/:id/pdf", slideController.getSlidePdf);
+
+// Get slide by ID - Generic route, must be last
+router.get("/:id", slideController.getSlideById);
 
 // Update slide
 router.put("/:id", slideController.updateSlide);

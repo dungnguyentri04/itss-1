@@ -1,6 +1,7 @@
 import Slide from '../models/slide/Slide.js';
 import Tag from '../models/slide/Tag.js';
 import SlideTag from '../models/slide/SlideTag.js';
+import SlideNote from '../models/slide/SlideNote.js';
 import { uploadFileToDrive } from '../services/slide/googleDriveService.js';
 
 // Validate Google Drive link format
@@ -335,6 +336,320 @@ export const getSlidePdf = async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'PDFの取得に失敗しました',
+            error: error.message
+        });
+    }
+};
+
+// ============================================================================
+// MEMO (SLIDE NOTE) CONTROLLERS
+// ============================================================================
+
+/**
+ * Get all memos for a slide (of current user)
+ * GET /api/slides/:id/notes
+ */
+export const getSlideNotes = async (req, res) => {
+    try {
+        const { id: slideId } = req.params;
+        const userId = req.user?.id;
+
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                message: 'Unauthorized: User not authenticated'
+            });
+        }
+
+        // Validate slide exists
+        const slide = await Slide.findByPk(slideId);
+        if (!slide) {
+            return res.status(404).json({
+                success: false,
+                message: 'スライドが見つかりません'
+            });
+        }
+
+        // Get all memos for this slide and user
+        const notes = await SlideNote.findAll({
+            where: {
+                slideId: slideId,
+                userId: userId
+            },
+            order: [
+                ['page', 'ASC'],
+                ['createdAt', 'ASC']
+            ],
+            attributes: ['id', 'page', 'content', 'posX', 'posY', 'createdAt', 'updatedAt']
+        });
+
+        res.status(200).json({
+            success: true,
+            data: notes.map(note => ({
+                id: note.id,
+                page: note.page,
+                content: note.content,
+                posX: parseFloat(note.posX),
+                posY: parseFloat(note.posY),
+                createdAt: note.createdAt,
+                updatedAt: note.updatedAt
+            }))
+        });
+    } catch (error) {
+        console.error('Error fetching slide notes:', error);
+        res.status(500).json({
+            success: false,
+            message: 'メモの取得に失敗しました',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Create a new memo
+ * POST /api/slides/:id/notes
+ */
+export const createNote = async (req, res) => {
+    try {
+        const { id: slideId } = req.params;
+        const userId = req.user?.id;
+
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                message: 'Unauthorized: User not authenticated'
+            });
+        }
+
+        const { page, content, posX, posY } = req.body;
+
+        // Validate slide exists
+        const slide = await Slide.findByPk(slideId);
+        if (!slide) {
+            return res.status(404).json({
+                success: false,
+                message: 'スライドが見つかりません'
+            });
+        }
+
+        // Validation: Page number
+        if (!page || page <= 0 || !Number.isInteger(page)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Page number phải là số nguyên dương'
+            });
+        }
+
+        // Validation: Content
+        if (!content || typeof content !== 'string' || content.trim().length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Content không được rỗng'
+            });
+        }
+
+        // Validation: Normalized coordinates
+        const normalizedX = parseFloat(posX);
+        const normalizedY = parseFloat(posY);
+
+        if (isNaN(normalizedX) || isNaN(normalizedY)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Position phải là số hợp lệ'
+            });
+        }
+
+        if (normalizedX < 0.0 || normalizedX > 1.0 || normalizedY < 0.0 || normalizedY > 1.0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Position phải trong range [0.0, 1.0]'
+            });
+        }
+
+        // Note: PDF numPages validation skipped - frontend should handle this
+        // If needed, can add PDF metadata caching in future
+
+        // Create memo
+        const note = await SlideNote.create({
+            slideId: slideId,
+            userId: userId,
+            page: page,
+            content: content.trim(),
+            posX: normalizedX,
+            posY: normalizedY
+        });
+
+        res.status(201).json({
+            success: true,
+            message: 'Memo đã được tạo thành công',
+            data: {
+                id: note.id,
+                page: note.page,
+                content: note.content,
+                posX: parseFloat(note.posX),
+                posY: parseFloat(note.posY),
+                createdAt: note.createdAt,
+                updatedAt: note.updatedAt
+            }
+        });
+    } catch (error) {
+        console.error('Error creating note:', error);
+        res.status(500).json({
+            success: false,
+            message: 'メモの作成に失敗しました',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Update memo (content or position)
+ * PUT /api/slides/:id/notes/:noteId
+ */
+export const updateNote = async (req, res) => {
+    try {
+        const { id: slideId, noteId } = req.params;
+        const userId = req.user?.id;
+
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                message: 'Unauthorized: User not authenticated'
+            });
+        }
+
+        const { content, posX, posY } = req.body;
+
+        // Ownership check: Find memo with noteId and userId
+        const note = await SlideNote.findOne({
+            where: {
+                id: noteId,
+                slideId: slideId,
+                userId: userId
+            }
+        });
+
+        if (!note) {
+            return res.status(403).json({
+                success: false,
+                message: 'Không có quyền sửa memo này hoặc memo không tồn tại'
+            });
+        }
+
+        // Update fields if provided
+        let hasUpdates = false;
+
+        if (content !== undefined) {
+            if (typeof content !== 'string' || content.trim().length === 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Content không được rỗng'
+                });
+            }
+            note.content = content.trim();
+            hasUpdates = true;
+        }
+
+        if (posX !== undefined || posY !== undefined) {
+            const normalizedX = posX !== undefined ? parseFloat(posX) : parseFloat(note.posX);
+            const normalizedY = posY !== undefined ? parseFloat(posY) : parseFloat(note.posY);
+
+            if (isNaN(normalizedX) || isNaN(normalizedY)) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Position phải là số hợp lệ'
+                });
+            }
+
+            if (normalizedX < 0.0 || normalizedX > 1.0 || normalizedY < 0.0 || normalizedY > 1.0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Position phải trong range [0.0, 1.0]'
+                });
+            }
+
+            note.posX = normalizedX;
+            note.posY = normalizedY;
+            hasUpdates = true;
+        }
+
+        if (!hasUpdates) {
+            return res.status(400).json({
+                success: false,
+                message: 'Không có thay đổi nào được cung cấp'
+            });
+        }
+
+        // Save updates (updatedAt will be auto-updated by Sequelize)
+        await note.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Memo đã được cập nhật thành công',
+            data: {
+                id: note.id,
+                page: note.page,
+                content: note.content,
+                posX: parseFloat(note.posX),
+                posY: parseFloat(note.posY),
+                createdAt: note.createdAt,
+                updatedAt: note.updatedAt
+            }
+        });
+    } catch (error) {
+        console.error('Error updating note:', error);
+        res.status(500).json({
+            success: false,
+            message: 'メモの更新に失敗しました',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Delete memo
+ * DELETE /api/slides/:id/notes/:noteId
+ */
+export const deleteNote = async (req, res) => {
+    try {
+        const { id: slideId, noteId } = req.params;
+        const userId = req.user?.id;
+
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                message: 'Unauthorized: User not authenticated'
+            });
+        }
+
+        // Ownership check: Find memo with noteId and userId
+        const note = await SlideNote.findOne({
+            where: {
+                id: noteId,
+                slideId: slideId,
+                userId: userId
+            }
+        });
+
+        if (!note) {
+            return res.status(403).json({
+                success: false,
+                message: 'Không có quyền xóa memo này hoặc memo không tồn tại'
+            });
+        }
+
+        // Delete memo
+        await note.destroy();
+
+        res.status(200).json({
+            success: true,
+            message: 'Memo đã được xóa thành công'
+        });
+    } catch (error) {
+        console.error('Error deleting note:', error);
+        res.status(500).json({
+            success: false,
+            message: 'メモの削除に失敗しました',
             error: error.message
         });
     }
