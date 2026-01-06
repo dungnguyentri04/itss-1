@@ -253,10 +253,11 @@ const StudentSlideView = () => {
               </div>
             </div>
 
-            {/* PDF Viewer */}
-            <div className="flex-1 relative bg-gray-100 overflow-hidden">
+            {/* Content Area - PDF Viewer */}
+            <div className="flex-1 relative bg-gray-100 overflow-auto rounded-lg p-4">
               <PDFViewer
                 fileUrl={`${(import.meta.env.VITE_API_URL || 'http://localhost:5000')}/api/slides/${selectedSlide.id}/pdf`}
+                slideId={selectedSlide.id}
               />
             </div>
           </div>
