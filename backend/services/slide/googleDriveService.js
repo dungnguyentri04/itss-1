@@ -8,12 +8,27 @@ const __dirname = path.dirname(__filename);
 
 // Path to credentials file (should be in backend root or config)
 const CREDENTIALS_PATH = path.join(__dirname, '../../credentials.json');
+// const path = require('path');
+
+// const CREDENTIALS_PATH =
+//   process.env.GOOGLE_CREDENTIALS_PATH ||
+//   path.join(__dirname, '../../credentials.json');
 
 const SCOPES = ['https://www.googleapis.com/auth/drive'];
+
+const MOCK_DRIVE_LINK =
+  process.env.MOCK_DRIVE_LINK || 'https://example.com/mock-drive-link';
+
 
 export const uploadFileToDrive = async (fileObject) => {
     try {
         let auth;
+        console.log('[ENV CHECK]', {
+            hasClientId: !!process.env.GOOGLE_CLIENT_ID,
+            hasClientSecret: !!process.env.GOOGLE_CLIENT_SECRET,
+            hasRefreshToken: !!process.env.GOOGLE_REFRESH_TOKEN,
+          });
+    
         if (process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
             // Use OAuth 2.0 (User Account)
             const { client_secret, client_id, redirect_uris } = {

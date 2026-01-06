@@ -187,7 +187,7 @@ const StudentAssignmentList = () => {
                   </div>
                 </div>
 
-                <div className="flex justify-end pt-2 border-t border-gray-50">
+                {/* <div className="flex justify-end pt-2 border-t border-gray-50">
                   {asm.status === 'submitted' ? (
                     <Button
                       variant="secondary"
@@ -217,7 +217,50 @@ const StudentAssignmentList = () => {
                       {asm.status === 'in_progress' ? '続ける' : '開始する'}
                     </Button>
                   )}
+                </div> */}
+
+                <div className="flex justify-end pt-2 border-t border-gray-50">
+                {asm.status === 'graded' ? (
+                    <Button
+                    variant="secondary"
+                    className="text-sm py-1.5"
+                    onClick={() => handleStartAssignment(asm.id)}
+                    >
+                    <span className="material-symbols-outlined text-sm mr-1">visibility</span>
+                    レビュー
+                    </Button>
+                ) : asm.status === 'submitted' ? (
+                    <Button
+                    variant="secondary"
+                    className="text-sm py-1.5"
+                    onClick={() => handleStartAssignment(asm.id)}
+                    >
+                    <span className="material-symbols-outlined text-sm mr-1">visibility</span>
+                    結果を見る
+                    </Button>
+                ) : asm.isOverdue ? (
+                    <Button
+                    variant="secondary"
+                    disabled
+                    className="text-sm py-1.5 opacity-50"
+                    >
+                    <span className="material-symbols-outlined text-sm mr-1">schedule</span>
+                    期限切れ
+                    </Button>
+                ) : (
+                    <Button
+                    className="text-sm py-1.5"
+                    onClick={() => handleStartAssignment(asm.id)}
+                    >
+                    <span className="material-symbols-outlined text-sm mr-1">
+                        {asm.status === 'in_progress' ? 'edit' : 'play_arrow'}
+                    </span>
+                    {asm.status === 'in_progress' ? '続ける' : '開始する'}
+                    </Button>
+                )}
                 </div>
+
+
               </Card>
             );
           })

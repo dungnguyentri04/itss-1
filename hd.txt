@@ -1,0 +1,47 @@
+macbook@MacBook-Air-cua-Macbook-3 frontend % npm run dev
+macbook@MacBook-Air-cua-Macbook-3 ai % npm run start:ai
+macbook@MacBook-Air-cua-Macbook-3 backend % npm run start:server
+
+
+1. Clone dự án
+2. Vào thư mục backend tạo file .env
+copy đoạn sau vào file env
+
+PORT=3000
+MONGO_URI=mongodb://localhost:27017/itss1
+
+# PostgreSQL (dùng chung cho Backend và AI Service)
+DB_NAME=itss1_db
+DB_USER=postgres
+DB_PASS=Postgres123!
+DB_HOST=localhost
+DB_PORT=5433
+
+# Auth/JWT (nếu có)
+
+GOOGLE_API_KEY=AIzaSyDjTYfyANBTV3_h5eH17TiTBPbph8iu_sA
+
+JWT_SECRET=local_dev_secret_please_change
+JWT_REFRESH_SECRET=local_dev_refresh_secret_please_change
+3. ở thư mục backend gõ:
+npm install
+npm install -D nodemon
+4.vào thư mục frontend gõ
+	npm install
+tạo file .env cho frontend, copy đoạn sau:
+VITE_API_URL=http://localhost:3000
+5. Chạy : Mở 4 cửa sổ 
+-terminal 1 : chạy docker cho database
+docker run --name itss1-postgres \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=Postgres123! \
+  -e POSTGRES_DB=itss1_db \
+  -p 5433:5432 \
+  -v itss1_pgdata:/var/lib/postgresql/data \
+  -d postgres:16
+-terminal 2 : chạy be
+	npm run start:server
+-terminal 3 : chạy fe 
+	npm run dev
+-terminal 4 : chạy service ai : vào thư mục ai trong be
+	npm run start:ai

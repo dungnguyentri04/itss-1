@@ -21,23 +21,42 @@ const AdminSlideUpload = () => {
   const [selectedTags, setSelectedTags] = useState([]);
 
   // Fetch slides for management
-  const fetchSlides = async () => {
+//   const fetchSlides = async () => {
+//     try {
+//       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/slides`, {
+//         method: 'POST',
+//         headers: {
+//           'Content-Type': 'application/json',
+//         },
+//         body: JSON.stringify({}) // No filters for now
+//       });
+//       const data = await response.json();
+//       if (data.success) {
+//         setSlides(data.data);
+//       }
+//     } catch (error) {
+//       console.error('Error fetching slides:', error);
+//     }
+//   };
+
+// Fetch slides for management
+const fetchSlides = async () => {
     try {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/slides`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({}) // No filters for now
+        method: 'GET',
+        credentials: 'include',
       });
       const data = await response.json();
       if (data.success) {
         setSlides(data.data);
+      } else {
+        console.error('Fetch slides failed:', data.message);
       }
     } catch (error) {
       console.error('Error fetching slides:', error);
     }
   };
+  
 
   // Fetch all tags
   const fetchAllTags = async () => {
